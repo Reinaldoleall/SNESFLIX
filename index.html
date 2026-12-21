@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNESFLIX • Cloud Arcade Temporário</title>
+
+    <!-- #19: Meta tags adicionais -->
+    <meta name="theme-color" content="#141414">
+    <meta name="description" content="SNESFLIX — Emulador SNES 16-bit rodando na RAM do navegador. Jogue seus clássicos favoritos sem instalar nada.">
+    <meta property="og:title" content="SNESFLIX • Cloud Arcade Temporário">
+    <meta property="og:description" content="Emulador SNES 16-bit direto na memória RAM do navegador. Zero instalação, zero rastros.">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="SNESFLIX • Cloud Arcade Temporário">
+    <meta name="twitter:description" content="Emulador SNES 16-bit direto na memória RAM do navegador.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        brand: ['Bebas Neue', 'sans-serif'],
+                    },
+                    colors: {
+                        nf: {
+                            black: '#141414',
+                            dark: '#181818',
+                            elevated: '#232323',
+                            red: '#E50914',
+                            redHover: '#f6121d',
+                            gray: '#b3b3b3',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* =========================================================
+           ESTILOS STREAMING CINEMATOGRÁFICO
+           ========================================================= */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            overflow-x: hidden;
+            min-height: 100vh;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .nf-navbar {
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%);
+            transition: background-color 0.35s ease, box-shadow 0.35s ease;
+        }
+        .nf-navbar.scrolled {
+            background: rgba(20, 20, 20, 0.96);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+        }
+
+        .hero-vignette-bottom {
+            background: linear-gradient(180deg, rgba(20, 20, 20, 0) 0%, rgba(20, 20, 20, 0.65) 68%, #141414 100%);
+        }
+        .hero-vignette-left {
+            background: linear-gradient(90deg, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.55) 45%, rgba(20, 20, 20, 0.1) 100%);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .nf-card {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+            transform-origin: center center;
+        }
+        .nf-card:hover {
+            transform: scale(1.06);
+            z-index: 20;
+            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.85);
+        }
+
+        .gear-panel {
+            background: rgba(24, 24, 24, 0.96);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+        }
+
+        .nf-modal-surface {
+            background: #181818;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9);
+        }
+
+        @keyframes pulseLed {
+            0%, 100% { opacity: 1; box-shadow: 0 0 8px #22c55e; }
+            50% { opacity: 0.4; box-shadow: 0 0 2px #22c55e; }
+        }
+        .led-ram { animation: pulseLed 2s infinite; }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #141414; }
+        ::-webkit-scrollbar-thumb { background: #333333; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555555; }
+
+        /* =========================================================
+           SKELETON LOADING (SHIMMER)
+           ========================================================= */
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(
+                90deg,
+                #1a1a1a 25%,
+                #2e2e2e 50%,
+                #1a1a1a 75%
+            );
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite linear;
+            border-radius: 6px;
+            color: transparent;
+            user-select: none;
+        }
+
+        /* =========================================================
+           PLAYER FULLSCREEN ADAPTATIVO
+           ========================================================= */
+        #playerModal {
+            padding: 0 !important;
+            align-items: stretch !important;
+            justify-content: stretch !important;
+        }
+
+        #playerModalShell {
+            width: 100%;
+            height: 100dvh;
+            max-width: none !important;
+            border-radius: 0 !important;
+        }
+
+        #emulatorFrameContainer {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            background: #000;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            aspect-ratio: auto !important;
+            max-height: none !important;
+        }
+
+        #emulatorMount {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #emulatorMount iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        #playerTopBar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            transition: opacity .3s ease, transform .3s ease;
+        }
+        #playerTopBar.hidden-bar {
+            opacity: 0;
+            transform: translateY(-100%);
+            pointer-events: none;
+        }
+
+        #playerBottomTip {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            background: linear-gradient(0deg, rgba(0,0,0,.85), transparent);
+            pointer-events: none;
+        }
+
+        /* Aviso de girar o celular */
+        #rotateHint { display: none; }
+        @media (orientation: portrait) and (max-width: 820px) {
+            #rotateHint:not(.dismissed) { display: flex; }
+        }
+        #rotateHint.dismissed { display: none !important; }
+    </style>
+</head>
+<body class="antialiased selection:bg-nf-red selection:text-white">
+
+    <!-- =========================================================
+         NAVBAR
+         ========================================================= -->
+    <header id="mainNavbar" class="nf-navbar fixed top-0 inset-x-0 z-40">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 sm:h-[68px] flex items-center justify-between gap-4">
+            <div class="flex items-center gap-6 sm:gap-9">
+                <a href="#top" id="brandHomeLink" class="flex items-center gap-2 group shrink-0">
+                    <span class="font-brand text-3xl sm:text-4xl tracking-wider text-nf-red drop-shadow-[0_2px_10px_rgba(229,9,20,0.45)] group-hover:scale-105 transition">
+                        SNESFLIX
+                    </span>
+                    <span class="hidden md:inline-block px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold tracking-widest uppercase text-gray-300 border border-white/10">
+                        16-BIT
+                    </span>
+                </a>
+
+                <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-gray-300">
+                    <button type="button" data-nav-filter="Todos" class="nav-link text-white font-semibold hover:text-white transition">Início</button>
+                    <button type="button" data-nav-filter="Ação" class="nav-link hover:text-white transition">Ação</button>
+                    <button type="button" data-nav-filter="Plataforma" class="nav-link hover:text-white transition">Plataforma</button>
+                    <button type="button" data-nav-filter="RPG" class="nav-link hover:text-white transition">RPG</button>
+                    <button type="button" data-nav-filter="Corrida" class="nav-link hover:text-white transition">Corrida</button>
+                </nav>
+            </div>
+
+            <div class="flex items-center gap-2.5 sm:gap-3.5">
+                <div id="searchWrapper" class="relative flex items-center">
+                    <button id="btnToggleSearch" type="button" aria-label="Buscar jogos"
+                        class="w-9 h-9 rounded-full flex items-center justify-center text-gray-200 hover:text-white hover:bg-white/10 transition">
+                        <i class="fa-solid fa-magnifying-glass text-base"></i>
+                    </button>
+                    <input id="searchInput" type="text" placeholder="Títulos, gêneros..."
+                        class="w-0 opacity-0 pointer-events-none transition-all duration-300 bg-black/80 border border-white/25 rounded-full text-xs sm:text-sm text-white placeholder-gray-400 py-1.5 focus:outline-none focus:border-white">
+                    <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 text-gray-400 hover:text-white text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-gray-300" title="Execução temporária em memória RAM">
+                    <span id="navRamDot" class="w-2 h-2 rounded-full bg-emerald-400 led-ram"></span>
+                    <span id="navRamText">RAM 0 KB</span>
+                </div>
+
+                <div class="relative">
+                    <button id="btnGearMenu" type="button" aria-haspopup="true" aria-expanded="false"
+                        class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition group"
+                        title="Menu de Configurações, Catálogo JSON e ROM Local">
+                        <i class="fa-solid fa-gear text-base group-hover:rotate-90 transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="gearDropdown" class="hidden absolute right-0 mt-3 w-80 sm:w-[340px] rounded-2xl gear-panel overflow-hidden z-50 origin-top-right">
+                        <div class="px-4 py-3.5 border-b border-white/10 bg-black/30 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-white">Central SNES Cloud</p>
+                                <p class="text-[11px] text-gray-400">Execução volátil • 0 MB no celular</p>
+                            </div>
+                            <span id="badgeCore" class="px-2 py-0.5 rounded bg-nf-red/20 border border-nf-red/40 text-red-300 font-mono text-[10px] font-bold uppercase">snes</span>
+                        </div>
+
+                        <div class="p-2 space-y-1">
+                            <label for="localRomInput" class="w-full cursor-pointer px-3 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-3 transition">
+                                <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center text-emerald-400 shrink-0">
+                                    <i class="fa-solid fa-microchip"></i>
+                                </div>
+                                <div class="text-left min-w-0">
+                                    <span class="block text-sm font-semibold text-white">Abrir ROM Local (RAM)</span>
+                                    <span class="block text-[11px] text-gray-400 truncate">.SMC, .SFC, .ZIP, .7Z, .FIG, .SWC...</span>
+                                </div>
+                            </label>
+                            <input id="localRomInput" type="file" accept=".smc,.sfc,.zip,.7z,.rar,.fig,.swc,.bs,.st,.mgd,.ufo,.dx2,.gd3,.gd7,.gz" class="hidden">
+
+                            <button id="btnOpenJsonModal" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-3 transition text-left">
+                                <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/25 flex items-center justify-center text-cyan-400 shrink-0">
+                                    <i class="fa-solid fa-code"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold text-white">Gerenciar Catálogo JSON</span>
+                                    <span class="block text-[11px] text-gray-400">Importar URL, arquivo ou editar jogos</span>
+                                </div>
+                                <span id="badgeGameCount" class="px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-bold text-gray-200">0</span>
+                            </button>
+
+                            <button id="btnOpenSettingsModal" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-3 transition text-left">
+                                <div class="w-9 h-9 rounded-lg bg-nf-red/15 border border-nf-red/25 flex items-center justify-center text-nf-red shrink-0">
+                                    <i class="fa-solid fa-sliders"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold text-white">Configurações do Emulador</span>
+                                    <span class="block text-[11px] text-gray-400">Cores (snes9x/bsnes), BIOS, Multitap</span>
+                                </div>
+                            </button>
+                        </div>
+
+                        <div class="px-4 py-3 bg-black/40 border-t border-white/10 space-y-2 text-[11px]">
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-400">Memória Temporária (RAM)</span>
+                                <span id="badgeRamStatus" class="text-emerald-400 font-semibold">Limpa (0 KB)</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-400">Periféricos SNES</span>
+                                <span id="badgeExtras" class="text-gray-300">Mouse: OFF • Multitap: OFF</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-400">BIOS em RAM</span>
+                                <span id="gearBiosStatus" class="text-gray-300 truncate max-w-[150px]">Nenhuma</span>
+                            </div>
+                            <div class="pt-2 border-t border-white/5 flex flex-wrap gap-1">
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.SMC</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.SFC</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.ZIP</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.7Z</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.FIG</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.SWC</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.BS</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.ST</span>
+                                <span class="px-1.5 py-0.5 rounded bg-white/5 text-[9px] font-mono text-gray-300">.MGD</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         HERO BILLBOARD
+         ========================================================= -->
+    <section id="heroSection" class="relative w-full min-h-[76vh] sm:min-h-[82vh] flex items-end pb-14 sm:pb-20 pt-24 overflow-hidden">
+        <div id="heroBackdrop" class="absolute inset-0 z-0"></div>
+        <div class="absolute inset-0 z-[1] hero-vignette-left pointer-events-none"></div>
+        <div class="absolute inset-0 z-[1] hero-vignette-bottom pointer-events-none"></div>
+
+        <div class="relative z-10 max-w-[1440px] mx-auto w-full px-4 sm:px-8">
+            <div class="max-w-2xl space-y-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="font-brand text-xl text-nf-red tracking-wider leading-none">S</span>
+                    <span class="text-xs font-bold uppercase tracking-[0.25em] text-gray-300">Clássico 16-Bit • Cloud RAM</span>
+                </div>
+
+                <h1 id="heroTitle" class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.05] drop-shadow-lg">
+                    Carregando...
+                </h1>
+
+                <div id="heroMeta" class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm font-medium text-gray-200"></div>
+
+                <p id="heroDescription" class="text-sm sm:text-base text-gray-200/90 leading-relaxed line-clamp-3 max-w-xl drop-shadow"></p>
+
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <button id="btnHeroPlay" type="button"
+                        class="px-6 sm:px-8 py-3 rounded-md bg-white hover:bg-white/85 text-black font-bold text-sm sm:text-base flex items-center gap-2.5 transition shadow-lg">
+                        <i class="fa-solid fa-play text-base"></i>
+                        <span>Jogar</span>
+                    </button>
+
+                    <button id="btnHeroInfo" type="button"
+                        class="px-5 sm:px-7 py-3 rounded-md bg-[#6d6d6e]/70 hover:bg-[#6d6d6e]/50 backdrop-blur-sm text-white font-semibold text-sm sm:text-base flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-circle-info text-base"></i>
+                        <span>Mais informações</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         CATÁLOGO PRINCIPAL
+         ========================================================= -->
+    <main class="relative z-10 -mt-6 sm:-mt-10 max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 space-y-8">
+
+        <div id="genreFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+
+        <div id="netflixRowsContainer" class="space-y-10"></div>
+
+        <section id="filteredGridSection" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 id="filteredGridTitle" class="text-lg sm:text-xl font-bold text-white">Resultados</h2>
+                <button id="btnResetFilters" type="button" class="text-xs font-semibold text-nf-gray hover:text-white transition">
+                    Voltar ao início <i class="fa-solid fa-arrow-rotate-left ml-1"></i>
+                </button>
+            </div>
+            <div id="gamesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5"></div>
+        </section>
+
+        <div id="emptyState" class="hidden text-center py-20 rounded-2xl bg-nf-dark border border-white/10">
+            <i class="fa-solid fa-gamepad text-4xl text-gray-600 mb-3"></i>
+            <h3 class="text-lg font-bold text-white">Nenhum título encontrado</h3>
+            <p class="text-sm text-gray-400 mt-1">Tente outro termo ou gerencie seus jogos no menu de engrenagem <i class="fa-solid fa-gear mx-1"></i>.</p>
+        </div>
+    </main>
+
+    <footer class="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 text-center sm:text-left text-xs text-gray-500 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p><span class="font-brand text-base text-nf-red tracking-wider mr-2">SNESFLIX</span> Motor EmulatorJS • Execução 100% em Memória Volátil (Blob URL)</p>
+        <p>Arraste qualquer arquivo .SMC, .SFC ou .ZIP na tela para jogar instantaneamente na RAM.</p>
+    </footer>
+
+    <!-- =========================================================
+         MODAL DE DETALHES
+         ========================================================= -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="w-full max-w-2xl nf-modal-surface rounded-2xl overflow-hidden my-auto relative">
+            <button id="btnCloseDetailModal" type="button"
+                class="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center transition border border-white/15">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="relative aspect-[16/9] bg-black overflow-hidden">
+                <div id="detailCover" class="w-full h-full"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-[#181818] via-[#181818]/30 to-transparent"></div>
+                <div class="absolute bottom-4 left-5 right-5 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <span id="detailGenreBadge" class="inline-block px-2 py-0.5 rounded bg-nf-red text-[10px] font-bold uppercase tracking-wider text-white mb-1.5">SNES</span>
+                        <h3 id="detailTitle" class="text-2xl sm:text-3xl font-extrabold text-white drop-shadow">Título</h3>
+                    </div>
+                    <button id="btnDetailPlay" type="button"
+                        class="px-6 py-2.5 rounded-md bg-white hover:bg-white/85 text-black font-bold text-sm flex items-center gap-2 transition shadow-lg">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Jogar Agora</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-4">
+                <div id="detailMetaRow" class="flex flex-wrap items-center gap-3 text-xs text-gray-300"></div>
+                <p id="detailDescription" class="text-sm text-gray-300 leading-relaxed"></p>
+                <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+                    <span><i class="fa-solid fa-memory text-emerald-400 mr-1.5"></i>Roda direto na RAM sem salvar no aparelho</span>
+                    <button id="btnDetailEditJson" type="button" class="text-gray-300 hover:text-white underline">
+                        Editar URL no JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL DO PLAYER — FULLSCREEN REAL (paisagem no mobile)
+         ========================================================= -->
+    <div id="playerModal" class="fixed inset-0 z-50 hidden bg-black flex flex-col">
+        <div id="playerModalShell" class="relative w-full h-[100dvh] flex flex-col bg-[#0a0a0a]">
+
+            <!-- Barra superior FLUTUANTE (auto-oculta ao jogar) -->
+            <div id="playerTopBar" class="px-3 sm:px-5 py-2.5 bg-gradient-to-b from-black/90 to-transparent flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 led-ram shrink-0"></span>
+                    <div class="truncate">
+                        <h3 id="playerGameTitle" class="font-bold text-sm sm:text-base text-white truncate">Carregando...</h3>
+                        <p id="playerMetaInfo" class="text-[11px] text-gray-400 truncate">Modo RAM Temporária</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="btnFullscreen" type="button"
+                        class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                        title="Tela Cheia + Paisagem">
+                        <i class="fa-solid fa-expand"></i>
+                        <span class="hidden sm:inline">Tela Cheia</span>
+                    </button>
+                    <button id="btnClosePlayer" type="button"
+                        class="px-3 py-1.5 rounded-lg bg-nf-red hover:bg-nf-redHover text-white text-xs font-bold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-power-off"></i>
+                        <span>Sair &amp; Limpar RAM</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Aviso de girar celular (portrait mobile) -->
+            <div id="rotateHint" class="absolute inset-0 z-40 bg-black/95 flex-col items-center justify-center p-6 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-nf-red/15 border border-nf-red/40 flex items-center justify-center mb-4 animate-pulse">
+                    <i class="fa-solid fa-mobile-screen-button text-3xl text-nf-red rotate-90"></i>
+                </div>
+                <h4 class="text-lg font-bold text-white mb-2">Gire o celular</h4>
+                <p class="text-sm text-gray-400 max-w-xs">Para uma experiência 16-bit perfeita, coloque o aparelho na horizontal (paisagem).</p>
+                <button id="btnDismissRotateHint" type="button"
+                    class="mt-5 px-5 py-2.5 rounded-lg bg-white hover:bg-gray-200 text-black text-xs font-bold transition">
+                    Continuar em pé
+                </button>
+            </div>
+
+            <!-- ÁREA DO EMULADOR (ocupa 100% do restante) -->
+            <div id="emulatorFrameContainer">
+
+                <!-- Overlay de Download Temporário -->
+                <div id="downloadOverlay" class="absolute inset-0 z-20 bg-[#111111]/95 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-nf-red/15 border border-nf-red/40 flex items-center justify-center mb-4">
+                        <i class="fa-solid fa-cloud-arrow-down text-2xl text-nf-red animate-bounce"></i>
+                    </div>
+                    <h4 id="downloadStatusTitle" class="text-lg font-bold text-white">Baixando ROM para Memória RAM...</h4>
+                    <p id="downloadStatusDetail" class="text-xs sm:text-sm text-gray-400 mt-1 max-w-md">
+                        O arquivo não será salvo no seu dispositivo e será apagado ao sair.
+                    </p>
+
+                    <div class="w-full max-w-md bg-white/10 rounded-full h-2.5 mt-5 overflow-hidden">
+                        <!-- #18: progress bar começa em 0% -->
+                        <div id="downloadProgressBar" class="h-full bg-nf-red transition-all duration-200 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <span id="downloadPercent" class="text-xs font-mono text-gray-300 mt-2">0%</span>
+
+                    <div id="downloadErrorBox" class="hidden mt-5 p-4 rounded-xl bg-red-950/60 border border-red-500/40 max-w-lg text-left space-y-3">
+                        <div class="flex items-start gap-2.5 text-red-200 text-xs sm:text-sm">
+                            <i class="fa-solid fa-triangle-exclamation text-red-400 mt-0.5"></i>
+                            <p id="downloadErrorMsg">Não foi possível baixar esta ROM.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="btnFallbackLocalRom" type="button" class="px-3.5 py-2 rounded-lg bg-white hover:bg-gray-200 text-black text-xs font-bold transition">
+                                <i class="fa-solid fa-folder-open mr-1"></i> Selecionar ROM Local (RAM)
+                            </button>
+                            <button id="btnRetryDirectUrl" type="button" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+                                Tentar Modo Direto (EJS)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- O iframe do EmulatorJS é injetado aqui -->
+                <div id="emulatorMount"></div>
+            </div>
+
+            <!-- Dica de controles (flutuante no rodapé) -->
+            <div id="playerBottomTip" class="px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+                <span><i class="fa-solid fa-mobile-screen-button text-gray-300 mr-1"></i> No celular, controles virtuais aparecem automaticamente.</span>
+                <span class="hidden sm:inline"><i class="fa-solid fa-keyboard text-gray-300 mr-1"></i> PC: Setas + Z, X, A, S, Enter, Shift</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL DO EDITOR JSON
+         ========================================================= -->
+    <div id="jsonModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-3xl nf-modal-surface rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-code text-cyan-400 text-lg"></i>
+                    <h3 class="font-bold text-base sm:text-lg text-white">Catálogo de Jogos (JSON)</h3>
+                </div>
+                <button id="btnCloseJsonModal" type="button" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 text-gray-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="flex gap-2">
+                        <input id="jsonUrlInput" type="url" placeholder="https://seusite.com/jogos.json"
+                            class="flex-1 px-3.5 py-2.5 rounded-lg bg-black/50 border border-white/15 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-white">
+                        <button id="btnFetchJsonUrl" type="button" class="px-3.5 py-2.5 rounded-lg bg-white hover:bg-gray-200 text-black text-xs font-bold transition shrink-0">
+                            Carregar URL
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="jsonFileInput" class="flex-1 cursor-pointer px-3.5 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-center text-xs sm:text-sm font-semibold text-white transition">
+                            <i class="fa-solid fa-upload mr-1.5 text-gray-300"></i> Importar .JSON
+                        </label>
+                        <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden">
+                        <button id="btnResetJson" type="button" class="px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-white/15 text-gray-300 text-xs font-semibold transition" title="Restaurar padrão">
+                            Padrão
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-xs text-gray-400">
+                    Campos suportados: <code class="text-gray-200">title</code>, <code class="text-gray-200">cover</code>, <code class="text-gray-200">romUrl</code>, <code class="text-gray-200">genre</code>, <code class="text-gray-200">year</code>, <code class="text-gray-200">players</code> e <code class="text-gray-200">core</code>. Para download automático em RAM, o servidor da ROM precisa permitir CORS.
+                </p>
+
+                <textarea id="jsonEditorTextarea" rows="12" spellcheck="false"
+                    class="w-full p-4 rounded-xl bg-black/70 border border-white/15 font-mono text-xs text-emerald-300 focus:outline-none focus:border-nf-red leading-relaxed"></textarea>
+
+                <div id="jsonErrorText" class="hidden text-xs text-red-400 font-semibold"></div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-white/10 bg-black/30 flex items-center justify-end gap-3">
+                <button id="btnCancelJson" type="button" class="px-4 py-2.5 rounded-lg bg-white/5 hover:bg-white/15 text-gray-300 text-xs sm:text-sm font-semibold transition">
+                    Cancelar
+                </button>
+                <button id="btnSaveJson" type="button" class="px-5 py-2.5 rounded-lg bg-nf-red hover:bg-nf-redHover text-white text-xs sm:text-sm font-bold transition">
+                    <i class="fa-solid fa-check mr-1.5"></i> Aplicar Catálogo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL DE CONFIGURAÇÕES
+         ========================================================= -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xl nf-modal-surface rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-sliders text-nf-red text-lg"></i>
+                    <h3 class="font-bold text-base sm:text-lg text-white">Configurações do SNES</h3>
+                </div>
+                <button id="btnCloseSettingsModal" type="button" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 text-gray-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5">
+                <div>
+                    <label for="settingCore" class="block text-xs font-bold uppercase tracking-wider text-gray-300 mb-2">
+                        Núcleo (EJS_core)
+                    </label>
+                    <select id="settingCore" class="w-full px-4 py-3 rounded-lg bg-black/60 border border-white/15 text-sm text-white focus:outline-none focus:border-nf-red">
+                        <option value="snes">snes (Padrão - usa snes9x)</option>
+                        <option value="snes9x">snes9x (Alta velocidade / ideal para celular)</option>
+                        <option value="bsnes">bsnes (Alta precisão de hardware)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="settingPathToData" class="block text-xs font-bold uppercase tracking-wider text-gray-300 mb-2">
+                        Diretório EmulatorJS (EJS_pathtodata)
+                    </label>
+                    <input id="settingPathToData" type="text"
+                        class="w-full px-4 py-3 rounded-lg bg-black/60 border border-white/15 text-xs sm:text-sm font-mono text-gray-200 focus:outline-none focus:border-nf-red">
+                    <p class="text-[11px] text-gray-400 mt-1.5">
+                        Padrão CDN online: <code class="text-gray-300">https://cdn.emulatorjs.org/stable/data/</code> (ou use <code class="text-gray-300">data/</code> se hospedar localmente).
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">SNES Mouse</span>
+                            <span class="text-[11px] text-gray-400">EJS_mouse</span>
+                        </div>
+                        <input id="settingMouse" type="checkbox" class="w-5 h-5 accent-nf-red rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
+                        <div>
+                            <span class="block text-sm font-semibold text-white">SNES Multitap</span>
+                            <span class="text-[11px] text-gray-400">EJS_multitap</span>
+                        </div>
+                        <input id="settingMultitap" type="checkbox" class="w-5 h-5 accent-nf-red rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <div class="p-4 rounded-xl bg-black/40 border border-white/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-300">BIOS Opcional (EJS_biosUrl)</span>
+                        <span id="biosStatusBadge" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-gray-300">Nenhuma</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400 leading-relaxed">
+                        Suporte opcional para <strong>BS-X.bin</strong> (MD5: <code class="text-gray-300">fed4d8242cfbed61343d53d48432aced</code>) ou <strong>STBIOS.bin</strong> (MD5: <code class="text-gray-300">d3a44ba7d42a74d3ac58cb9c14c6a5ca</code>). Carregada apenas na RAM.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <label for="biosFileInput" class="cursor-pointer px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition">
+                            <i class="fa-solid fa-microchip mr-1.5"></i> Carregar arquivo .BIN
+                        </label>
+                        <input id="biosFileInput" type="file" accept=".bin,.rom" class="hidden">
+                        <button id="btnClearBios" type="button" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 text-xs text-gray-300 transition">
+                            Remover BIOS
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-white/10 bg-black/30 flex justify-end">
+                <button id="btnSaveSettings" type="button" class="px-6 py-2.5 rounded-lg bg-nf-red hover:bg-nf-redHover text-white text-sm font-bold transition">
+                    Salvar Configurações
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+    <!-- Overlay de Drag & Drop -->
+    <div id="dropZoneOverlay" class="fixed inset-0 z-[70] hidden bg-[#141414]/95 backdrop-blur-md border-4 border-dashed border-nf-red flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+        <div class="w-20 h-20 rounded-2xl bg-nf-red/20 border border-nf-red/50 flex items-center justify-center mb-4 animate-bounce">
+            <i class="fa-solid fa-gamepad text-4xl text-nf-red"></i>
+        </div>
+        <h3 class="font-brand text-4xl tracking-wide text-white">SOLTE SUA ROM DE SNES AQUI</h3>
+        <p class="text-sm text-gray-300 mt-2">Aceita .SMC, .SFC, .ZIP, .7Z, .FIG, .SWC, .BS, .ST, .MGD e .UFO direto na memória RAM.</p>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT PRINCIPAL
+         ========================================================= -->
+    <script>
+        /* =====================================================================
+         * 0. FORMATOS SUPORTADOS
+         * ===================================================================== */
+        const SNES_ROM_EXTENSIONS = ['smc', 'sfc', 'fig', 'swc', 'bs', 'st', 'mgd', 'ufo', 'dx2', 'gd3', 'gd7'];
+        const ARCHIVE_EXTENSIONS = ['zip', '7z', 'rar', 'gz'];
+        const ALL_SUPPORTED_EXTENSIONS = [...SNES_ROM_EXTENSIONS, ...ARCHIVE_EXTENSIONS];
+        const SUPPORTED_EXT_REGEX = new RegExp(`\\.(${ALL_SUPPORTED_EXTENSIONS.join('|')})$`, 'i');
+
+        /* =====================================================================
+         * #6: CHAVES DE LOCALSTORAGE
+         * ===================================================================== */
+        const CONFIG_STORAGE_KEY = 'snesflix.config.v1';
+        const CATALOG_STORAGE_KEY = 'snesflix.catalog.v1';
+
+        /* =====================================================================
+         * 1. CATÁLOGO PADRÃO
+         * ===================================================================== */
+        const DEFAULT_GAMES_JSON = [
+    {
+        id: "super-mario-world",
+        title: "Super Mario World",
+        genre: "Plataforma",
+        year: "1990",
+        players: "1-2 Jogadores (alternado)",
+        core: "snes9x",
+        description: "O clássico absoluto do Super Nintendo. Mario e Yoshi atravessam o Reino dos Dinossauros para salvar a Princesa Peach e derrotar Bowser. São 96 fases com saídas secretas, Cape Mario, Star World e o icônico modo de 2 jogadores alternado.",
+        cover: "https://cdn.pidgi.net/images/b/bc/Box_%28full%29_NA_-_Super_Mario_World.jpg",
+        accent: "#E50914",
+        romUrl: "https://archive.org/download/ultimate-rom-collection/Nintendo%20-%20SNES.zip/Super%20Mario%20World%20%28USA%29.zip"
+    }
+];
+
+        /* =====================================================================
+         * 2. ESTADO GLOBAL
+         * ===================================================================== */
+        const appState = {
+            games: [],
+            featuredGame: null,
+            detailGame: null,
+            activeGenre: 'Todos',
+            searchQuery: '',
+            config: {
+                core: 'snes',
+                mouse: false,
+                multitap: false,
+                pathtodata: 'https://cdn.emulatorjs.org/stable/data/',
+                biosBlobUrl: '',
+                biosFileName: ''
+            },
+            currentRomBlobUrl: null,
+            currentRomBytes: 0,
+            currentGameObject: null,
+            abortController: null
+        };
+
+        /* =====================================================================
+         * #6: PERSISTÊNCIA EM LOCALSTORAGE
+         * ===================================================================== */
+
+        function loadConfigFromStorage() {
+            try {
+                const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (saved.core && ['snes', 'snes9x', 'bsnes'].includes(saved.core)) {
+                    appState.config.core = saved.core;
+                }
+                if (typeof saved.mouse === 'boolean') appState.config.mouse = saved.mouse;
+                if (typeof saved.multitap === 'boolean') appState.config.multitap = saved.multitap;
+                if (saved.pathtodata) appState.config.pathtodata = saved.pathtodata;
+            } catch (e) {
+                console.warn('Falha ao ler config do localStorage:', e);
+            }
+        }
+
+        function saveConfigToStorage() {
+            try {
+                localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({
+                    core: appState.config.core,
+                    mouse: appState.config.mouse,
+                    multitap: appState.config.multitap,
+                    pathtodata: appState.config.pathtodata
+                }));
+            } catch (e) {
+                console.warn('Falha ao salvar config no localStorage:', e);
+            }
+        }
+
+        function loadCatalogFromStorage() {
+            try {
+                const raw = localStorage.getItem(CATALOG_STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (Array.isArray(saved) && saved.length > 0) {
+                    appState.games = saved;
+                }
+            } catch (e) {
+                console.warn('Falha ao ler catálogo do localStorage:', e);
+            }
+        }
+
+        function saveCatalogToStorage() {
+            try {
+                localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(appState.games));
+            } catch (e) {
+                console.warn('Falha ao salvar catálogo no localStorage:', e);
+            }
+        }
+
+        /* =====================================================================
+         * 3. UTILITÁRIOS
+         * ===================================================================== */
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                info: 'border-white/20 bg-[#1f1f1f]/95 text-gray-100',
+                success: 'border-emerald-500/40 bg-[#12261c]/95 text-emerald-100',
+                warning: 'border-amber-500/40 bg-[#261f10]/95 text-amber-100',
+                error: 'border-red-500/40 bg-[#291214]/95 text-red-100'
+            };
+            const icons = {
+                info: 'fa-circle-info text-gray-300',
+                success: 'fa-circle-check text-emerald-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                error: 'fa-circle-xmark text-red-400'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="flex-1">${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 KB';
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function generatePosterSvg(game, isHero = false) {
+            const accent = game.accent || '#E50914';
+            const title = escapeHtml(game.title || 'SNES GAME');
+            const genre = escapeHtml(game.genre || '16-BIT');
+            const year = escapeHtml(game.year || '199X');
+            const uid = `${game.id || 'g'}-${isHero ? 'hero' : 'card'}-${Math.floor(Math.random() * 9999)}`;
+
+            return `
+                <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="rad-${uid}" cx="75%" cy="30%" r="75%">
+                            <stop offset="0%" stop-color="${accent}" stop-opacity="0.88"/>
+                            <stop offset="55%" stop-color="#1b1424" stop-opacity="0.95"/>
+                            <stop offset="100%" stop-color="#0e0e0e"/>
+                        </radialGradient>
+                        <pattern id="grid-${uid}" width="24" height="24" patternUnits="userSpaceOnUse">
+                            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+                        </pattern>
+                    </defs>
+                    <rect width="640" height="360" fill="url(#rad-${uid})"/>
+                    <rect width="640" height="360" fill="url(#grid-${uid})"/>
+                    <circle cx="510" cy="95" r="130" fill="${accent}" fill-opacity="0.22"/>
+                    <circle cx="540" cy="110" r="70" fill="#ffffff" fill-opacity="0.06"/>
+                    <path d="M0 290 L640 210 L640 360 L0 360 Z" fill="rgba(0,0,0,0.45)"/>
+                    ${!isHero ? `
+                        <rect x="24" y="24" width="6" height="24" rx="3" fill="${accent}"/>
+                        <text x="40" y="42" fill="rgba(255,255,255,0.75)" font-family="Inter, sans-serif" font-size="16" font-weight="700" letter-spacing="2">${genre.toUpperCase()} • ${year}</text>
+                        <text x="24" y="305" fill="#ffffff" font-family="Inter, sans-serif" font-size="34" font-weight="800">${title.length > 22 ? title.slice(0, 21) + '…' : title}</text>
+                        <text x="24" y="335" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="16" font-weight="600">SUPER NINTENDO 16-BIT</text>
+                    ` : ''}
+                </svg>
+            `;
+        }
+
+        /* =====================================================================
+         * #16 + DUPLICATE LOADIMAGE: Builder único de capa + fallback via listener
+         * ===================================================================== */
+
+        /**
+         * Constrói o HTML da capa de um jogo (img ou SVG fallback).
+         * @param {Object} game
+         * @param {Object} options - { variant: 'card' | 'hero-backdrop' | 'hero-cover' }
+         * @returns {string}
+         */
+        function buildCoverHtml(game, options = {}) {
+            const { variant = 'card' } = options;
+            const scale = variant === 'hero-backdrop' ? ' scale-105' : '';
+            const isHeroFallback = variant !== 'card';
+
+            if (!game.cover) {
+                return generatePosterSvg(game, isHeroFallback);
+            }
+
+            return `<img src="${escapeHtml(game.cover)}"
+                        alt="${escapeHtml(game.title)}"
+                        loading="lazy"
+                        class="w-full h-full object-cover${scale}"
+                        data-game-id="${escapeHtml(game.id)}"
+                        data-fallback="${isHeroFallback ? 'hero' : 'card'}">`;
+        }
+
+        /**
+         * Aplica o fallback SVG em uma <img> que falhou.
+         * Substitui o próprio <img> via outerHTML (não destrói irmãos).
+         */
+        function bindImgFallback(img) {
+            if (!img || img.dataset.fallbackBound === '1') return;
+            img.dataset.fallbackBound = '1';
+
+            const handleError = () => {
+                const id = img.dataset.gameId;
+                const isHero = img.dataset.fallback === 'hero';
+                const game = appState.games.find(g => g.id === id) || { id, title: 'SNES' };
+                img.outerHTML = generatePosterSvg(game, isHero);
+            };
+
+            // Se a imagem já falhou antes do listener ser anexado
+            if (img.complete && img.naturalWidth === 0) {
+                handleError();
+                return;
+            }
+            img.addEventListener('error', handleError, { once: true });
+        }
+
+        /**
+         * Observa o DOM para aplicar fallback em qualquer <img> adicionada dinamicamente.
+         * Substitui o antigo padrão `onerror="..."` inline (XSS-safe e mais limpo).
+         */
+        function initImageFallbackObserver() {
+            const observer = new MutationObserver((mutations) => {
+                for (const m of mutations) {
+                    for (const node of m.addedNodes) {
+                        if (node.nodeType !== 1) continue;
+                        if (node.tagName === 'IMG') {
+                            bindImgFallback(node);
+                        } else if (node.querySelectorAll) {
+                            node.querySelectorAll('img').forEach(bindImgFallback);
+                        }
+                    }
+                }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+
+        /* =====================================================================
+         * 4. SKELETON LOADING
+         * ===================================================================== */
+
+        function showInitialSkeletons() {
+            // Hero
+            const backdrop = document.getElementById('heroBackdrop');
+            backdrop.innerHTML = '<div class="absolute inset-0 skeleton"></div>';
+
+            document.getElementById('heroTitle').innerHTML =
+                '<span class="skeleton block h-10 sm:h-12 md:h-14 w-3/4 rounded-lg"></span>';
+
+            document.getElementById('heroMeta').innerHTML =
+                '<span class="skeleton block h-4 w-20 rounded"></span>' +
+                '<span class="skeleton block h-4 w-12 rounded"></span>' +
+                '<span class="skeleton block h-4 w-16 rounded"></span>' +
+                '<span class="skeleton block h-4 w-24 rounded"></span>';
+
+            document.getElementById('heroDescription').innerHTML =
+                '<span class="skeleton block h-4 w-full rounded mb-2"></span>' +
+                '<span class="skeleton block h-4 w-11/12 rounded mb-2"></span>' +
+                '<span class="skeleton block h-4 w-3/4 rounded"></span>';
+
+            // Rows do catálogo
+            const rows = document.getElementById('netflixRowsContainer');
+            rows.innerHTML = '';
+            rows.appendChild(buildSkeletonRow());
+            rows.appendChild(buildSkeletonRow());
+            rows.appendChild(buildSkeletonRow());
+
+            // Pílulas de gênero
+            const filters = document.getElementById('genreFilters');
+            filters.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const pill = document.createElement('span');
+                pill.className = 'skeleton shrink-0 h-7 w-24 rounded-full';
+                filters.appendChild(pill);
+            }
+        }
+
+        function buildSkeletonRow() {
+            const section = document.createElement('section');
+            section.className = 'space-y-3';
+
+            let cards = '';
+            for (let i = 0; i < 6; i++) {
+                cards += `<div class="skeleton shrink-0 w-[230px] sm:w-[270px] md:w-[295px] aspect-[16/9] rounded-lg"></div>`;
+            }
+
+            section.innerHTML = `
+                <div class="skeleton h-6 w-48 rounded"></div>
+                <div class="flex items-center gap-3 sm:gap-4 overflow-hidden py-2">${cards}</div>
+            `;
+            return section;
+        }
+
+        /* =====================================================================
+         * 5. RENDERIZAÇÃO NETFLIX
+         * ===================================================================== */
+
+        function updateStatusPanel() {
+            const coreLabel = appState.config.core === 'snes' ? 'snes (snes9x)' : appState.config.core;
+            document.getElementById('badgeCore').textContent = coreLabel;
+            document.getElementById('badgeGameCount').textContent = appState.games.length;
+
+            const ramEl = document.getElementById('badgeRamStatus');
+            const navRamText = document.getElementById('navRamText');
+
+            if (appState.currentRomBlobUrl) {
+                const sz = formatBytes(appState.currentRomBytes);
+                ramEl.textContent = `Em uso (${sz})`;
+                ramEl.className = 'text-cyan-400 font-semibold';
+                navRamText.textContent = `RAM ${sz}`;
+            } else {
+                ramEl.textContent = 'Limpa (0 KB)';
+                ramEl.className = 'text-emerald-400 font-semibold';
+                navRamText.textContent = 'RAM 0 KB';
+            }
+
+            const extras = `Mouse: ${appState.config.mouse ? 'ON' : 'OFF'} • Multitap: ${appState.config.multitap ? 'ON' : 'OFF'}`;
+            document.getElementById('badgeExtras').textContent = extras;
+            document.getElementById('gearBiosStatus').textContent = appState.config.biosFileName || 'Nenhuma';
+        }
+
+        function renderHero(game) {
+            const target = game || appState.games[0];
+            if (!target) return;
+            appState.featuredGame = target;
+
+            const backdrop = document.getElementById('heroBackdrop');
+            // #16 + Duplicate: usa builder único (fallback via observer)
+            backdrop.innerHTML = buildCoverHtml(target, { variant: 'hero-backdrop' });
+
+            document.getElementById('heroTitle').textContent = target.title;
+            document.getElementById('heroDescription').textContent =
+                target.description || 'Clássico de 16-bits pronto para rodar temporariamente direto na memória RAM do seu navegador.';
+
+            const coreUsed = target.core || appState.config.core;
+            const hasRom = Boolean(target.romUrl && target.romUrl.trim());
+            document.getElementById('heroMeta').innerHTML = `
+                <span class="text-emerald-400 font-bold">98% relevante</span>
+                <span>${escapeHtml(target.year || '199X')}</span>
+                <span class="px-1.5 py-0.5 rounded border border-white/30 text-[11px] uppercase">${escapeHtml(coreUsed)}</span>
+                <span>${escapeHtml(target.genre || 'SNES')}</span>
+                <span>• ${escapeHtml(target.players || '1P')}</span>
+                ${!hasRom ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[11px] border border-amber-400/30">Configure URL no JSON</span>' : ''}
+            `;
+        }
+
+        function createNetflixCard(game, isCarouselItem = true) {
+            const card = document.createElement('article');
+            card.className = `nf-card relative group rounded-lg overflow-hidden bg-nf-dark border border-white/10 cursor-pointer select-none ${
+                isCarouselItem ? 'shrink-0 w-[230px] sm:w-[270px] md:w-[295px]' : 'w-full'
+            }`;
+
+            // #16 + Duplicate: usa builder único (fallback via observer)
+            const coverHtml = buildCoverHtml(game, { variant: 'card' });
+
+            const hasUrl = Boolean(game.romUrl && game.romUrl.trim());
+
+            card.innerHTML = `
+                <div class="relative aspect-[16/9] bg-black overflow-hidden">
+                    ${coverHtml}
+                    <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-[10px] font-bold uppercase text-gray-200 border border-white/15">
+                        ${escapeHtml(game.core || appState.config.core)}
+                    </span>
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <button type="button" data-action="play" class="w-9 h-9 rounded-full bg-white hover:bg-gray-200 text-black flex items-center justify-center shadow-lg transition" title="Jogar na RAM">
+                                    <i class="fa-solid fa-play text-xs ml-0.5"></i>
+                                </button>
+                                <button type="button" data-action="info" class="w-9 h-9 rounded-full bg-black/70 hover:bg-white/20 border border-white/40 text-white flex items-center justify-center transition" title="Mais informações">
+                                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                                </button>
+                            </div>
+                            <span class="text-[10px] font-semibold ${hasUrl ? 'text-emerald-400' : 'text-amber-300'}">
+                                ${hasUrl ? 'Nuvem RAM' : 'ROM Local / JSON'}
+                            </span>
+                        </div>
+                        <h4 class="font-bold text-sm text-white truncate">${escapeHtml(game.title)}</h4>
+                        <div class="flex items-center gap-2 text-[11px] text-gray-300">
+                            <span class="text-emerald-400 font-semibold">${escapeHtml(game.genre || 'SNES')}</span>
+                            <span>• ${escapeHtml(game.year || '199X')}</span>
+                            <span>• ${escapeHtml(game.players || '1P')}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            card.addEventListener('click', (e) => {
+                const actionBtn = e.target.closest('[data-action]');
+                const action = actionBtn ? actionBtn.getAttribute('data-action') : 'info';
+
+                if (action === 'play') {
+                    launchGameFromCatalog(game);
+                } else {
+                    renderHero(game);
+                    openDetailModal(game);
+                }
+            });
+
+            return card;
+        }
+
+        /* =====================================================================
+         * #13: Genre Filters sem recriar DOM quando só muda o active
+         * ===================================================================== */
+
+        function renderGenreFilters() {
+            const genres = ['Todos', ...new Set(appState.games.map(g => g.genre).filter(Boolean))];
+            const genresKey = genres.join('§');
+            const container = document.getElementById('genreFilters');
+
+            // Se a lista de gêneros não mudou, apenas atualiza classes active
+            if (container.dataset.genresKey === genresKey && container.children.length === genres.length) {
+                container.querySelectorAll('button[data-genre]').forEach(btn => {
+                    const isActive = btn.dataset.genre === appState.activeGenre;
+                    btn.classList.toggle('bg-white', isActive);
+                    btn.classList.toggle('text-black', isActive);
+                    btn.classList.toggle('border-white', isActive);
+                    btn.classList.toggle('bg-white/5', !isActive);
+                    btn.classList.toggle('text-gray-300', !isActive);
+                    btn.classList.toggle('border-white/15', !isActive);
+                });
+                return;
+            }
+
+            // Lista de gêneros mudou: reconstrói
+            container.dataset.genresKey = genresKey;
+            container.innerHTML = '';
+
+            genres.forEach(genre => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.genre = genre;
+                btn.className = 'px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition border';
+                btn.textContent = genre;
+                btn.addEventListener('click', () => {
+                    appState.activeGenre = genre;
+                    renderGenreFilters();
+                    renderCatalogView();
+                });
+                container.appendChild(btn);
+            });
+
+            // Aplica estado inicial
+            container.querySelectorAll('button[data-genre]').forEach(btn => {
+                const isActive = btn.dataset.genre === appState.activeGenre;
+                btn.classList.toggle('bg-white', isActive);
+                btn.classList.toggle('text-black', isActive);
+                btn.classList.toggle('border-white', isActive);
+                btn.classList.toggle('bg-white/5', !isActive);
+                btn.classList.toggle('text-gray-300', !isActive);
+                btn.classList.toggle('border-white/15', !isActive);
+            });
+        }
+
+        function createCarouselRow(title, gamesList) {
+            const section = document.createElement('section');
+            section.className = 'space-y-3 group/row relative';
+
+            section.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base sm:text-xl font-bold text-gray-100 tracking-tight flex items-center gap-2">
+                        <span>${escapeHtml(title)}</span>
+                        <span class="text-xs font-normal text-gray-500">(${gamesList.length})</span>
+                    </h2>
+                    <div class="hidden sm:flex items-center gap-1.5 opacity-0 group-hover/row:opacity-100 transition">
+                        <button type="button" data-scroll="-1" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <button type="button" data-scroll="1" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="carousel-track flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-2 scroll-smooth"></div>
+            `;
+
+            const track = section.querySelector('.carousel-track');
+            gamesList.forEach(game => track.appendChild(createNetflixCard(game, true)));
+
+            section.querySelectorAll('[data-scroll]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const dir = parseInt(btn.getAttribute('data-scroll'), 10);
+                    track.scrollBy({ left: dir * 620, behavior: 'smooth' });
+                });
+            });
+
+            return section;
+        }
+
+        function renderCatalogView() {
+            const rowsContainer = document.getElementById('netflixRowsContainer');
+            const gridSection = document.getElementById('filteredGridSection');
+            const grid = document.getElementById('gamesGrid');
+            const emptyState = document.getElementById('emptyState');
+            const q = appState.searchQuery.trim().toLowerCase();
+
+            const isFilteredMode = Boolean(q) || appState.activeGenre !== 'Todos';
+
+            if (!isFilteredMode) {
+                gridSection.classList.add('hidden');
+                rowsContainer.classList.remove('hidden');
+                rowsContainer.innerHTML = '';
+
+                if (appState.games.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                /* #11: "Em Alta" sem duplicação
+                 * - Limita a 12 itens (evita renderizar tudo 2x em catálogos grandes)
+                 * - Só mostra linhas por gênero se houver MAIS de 1 gênero
+                 *   (com 1 jogo só, "Em Alta" e a linha de gênero seriam idênticas)
+                 */
+                const featured = appState.games.slice(0, 12);
+                rowsContainer.appendChild(createCarouselRow('Em Alta no Super Nintendo', featured));
+
+                const uniqueGenres = [...new Set(appState.games.map(g => g.genre).filter(Boolean))];
+                if (uniqueGenres.length > 1) {
+                    uniqueGenres.forEach(genre => {
+                        const byGenre = appState.games.filter(g => g.genre === genre);
+                        if (byGenre.length > 0) rowsContainer.appendChild(createCarouselRow(genre, byGenre));
+                    });
+                }
+                return;
+            }
+
+            rowsContainer.classList.add('hidden');
+            const filtered = appState.games.filter(game => {
+                const matchesGenre = appState.activeGenre === 'Todos' || game.genre === appState.activeGenre;
+                const matchesQuery = !q ||
+                    (game.title && game.title.toLowerCase().includes(q)) ||
+                    (game.genre && game.genre.toLowerCase().includes(q)) ||
+                    (game.description && game.description.toLowerCase().includes(q));
+                return matchesGenre && matchesQuery;
+            });
+
+            grid.innerHTML = '';
+            if (filtered.length === 0) {
+                gridSection.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            gridSection.classList.remove('hidden');
+            document.getElementById('filteredGridTitle').textContent = q
+                ? `Resultados para "${appState.searchQuery}" (${filtered.length})`
+                : `${appState.activeGenre} (${filtered.length})`;
+
+            filtered.forEach(game => grid.appendChild(createNetflixCard(game, false)));
+        }
+
+        /* =====================================================================
+         * 6. MODAL DE DETALHES
+         * ===================================================================== */
+
+        function openDetailModal(game) {
+            if (!game) return;
+            appState.detailGame = game;
+
+            const coverBox = document.getElementById('detailCover');
+            // #16 + Duplicate: usa builder único
+            coverBox.innerHTML = buildCoverHtml(game, { variant: 'hero-cover' });
+
+            document.getElementById('detailGenreBadge').textContent = game.genre || 'SNES';
+            document.getElementById('detailTitle').textContent = game.title;
+            document.getElementById('detailDescription').textContent =
+                game.description || 'Pronto para execução instantânea em memória RAM temporária.';
+
+            const hasUrl = Boolean(game.romUrl && game.romUrl.trim());
+            document.getElementById('detailMetaRow').innerHTML = `
+                <span class="text-emerald-400 font-bold">16-Bit Clássico</span>
+                <span>${escapeHtml(game.year || '199X')}</span>
+                <span class="px-2 py-0.5 rounded bg-white/10 font-mono uppercase text-[11px]">${escapeHtml(game.core || appState.config.core)}</span>
+                <span>${escapeHtml(game.players || '1P')}</span>
+                <span class="${hasUrl ? 'text-emerald-400' : 'text-amber-300'} font-semibold">
+                    ${hasUrl ? '• ROM URL configurada' : '• Sem URL (use JSON ou ROM local)'}
+                </span>
+            `;
+
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+        }
+
+        document.getElementById('btnCloseDetailModal').addEventListener('click', closeDetailModal);
+        document.getElementById('detailModal').addEventListener('click', (e) => {
+            if (e.target.id === 'detailModal') closeDetailModal();
+        });
+        document.getElementById('btnDetailPlay').addEventListener('click', () => {
+            const g = appState.detailGame;
+            closeDetailModal();
+            if (g) launchGameFromCatalog(g);
+        });
+        document.getElementById('btnDetailEditJson').addEventListener('click', () => {
+            closeDetailModal();
+            openJsonModal();
+        });
+
+        /* =====================================================================
+         * 7. DOWNLOAD TEMPORÁRIO EM RAM (FETCH + JSZIP)
+         * ===================================================================== */
+
+        async function prepareRomInRam(blobOrFile, originalName = 'rom.sfc') {
+            const headerBuf = await blobOrFile.slice(0, 16).arrayBuffer();
+            const bytes = new Uint8Array(headerBuf);
+
+            const asciiHead = String.fromCharCode(...bytes).trim().toLowerCase();
+            if (asciiHead.startsWith('<!doc') || asciiHead.startsWith('<html') || asciiHead.startsWith('<?xml')) {
+                throw new Error('O link retornou uma página HTML em vez de uma ROM válida (.smc/.sfc/.zip).');
+            }
+
+            const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05);
+            const is7z  = bytes[0] === 0x37 && bytes[1] === 0x7A && bytes[2] === 0xBC && bytes[3] === 0xAF;
+            const isRar = bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21;
+            const isGz  = bytes[0] === 0x1F && bytes[1] === 0x8B;
+
+            const extMatch = (originalName || '').match(/\.([a-z0-9]+)(?:[\?#]|$)/i);
+            let detectedExt = extMatch ? extMatch[1].toUpperCase() : 'SFC';
+
+            if (isZip && typeof JSZip !== 'undefined') {
+                setDownloadProgress(92, 'Descompactando .ZIP na RAM...', 'Procurando arquivo .SMC / .SFC / .FIG / .SWC...');
+                try {
+                    const zip = await JSZip.loadAsync(blobOrFile);
+                    const entries = Object.values(zip.files).filter(f => !f.dir);
+
+                    let romEntry = entries.find(entry => {
+                        const match = entry.name.match(/\.([a-z0-9]+)$/i);
+                        return match && SNES_ROM_EXTENSIONS.includes(match[1].toLowerCase());
+                    });
+
+                    if (!romEntry && entries.length > 0) {
+                        romEntry = entries.find(e => !/\.(txt|nfo|md|jpg|png|diz|url)$/i.test(e.name)) || entries[0];
+                    }
+
+                    if (romEntry) {
+                        const romUint8 = await romEntry.async('uint8array');
+                        const extractedBlob = new Blob([romUint8], { type: 'application/octet-stream' });
+                        const innerExtMatch = romEntry.name.match(/\.([a-z0-9]+)$/i);
+                        const innerExt = innerExtMatch ? innerExtMatch[1].toUpperCase() : 'ROM';
+
+                        return {
+                            blobUrl: URL.createObjectURL(extractedBlob),
+                            size: extractedBlob.size,
+                            detectedFormat: `ZIP → ${innerExt}`,
+                            romFileName: romEntry.name.split('/').pop()
+                        };
+                    }
+                } catch (zipErr) {
+                    console.warn('Falha ao inspecionar ZIP via JSZip, usando descompactador nativo:', zipErr);
+                }
+            }
+
+            if (is7z) detectedExt = '7Z (Nativo)';
+            else if (isRar) detectedExt = 'RAR (Nativo)';
+            else if (isGz) detectedExt = 'GZ (Nativo)';
+            else if (isZip) detectedExt = 'ZIP (Nativo)';
+
+            return {
+                blobUrl: URL.createObjectURL(blobOrFile),
+                size: blobOrFile.size,
+                detectedFormat: detectedExt,
+                romFileName: originalName
+            };
+        }
+
+        function clearTemporaryRam() {
+            if (appState.abortController) {
+                appState.abortController.abort();
+                appState.abortController = null;
+            }
+            if (appState.currentRomBlobUrl) {
+                try { URL.revokeObjectURL(appState.currentRomBlobUrl); } catch (e) {}
+                appState.currentRomBlobUrl = null;
+                appState.currentRomBytes = 0;
+            }
+            const mount = document.getElementById('emulatorMount');
+            if (mount) mount.innerHTML = '';
+            updateStatusPanel();
+        }
+
+        async function launchGameFromCatalog(game) {
+            clearTemporaryRam();
+            appState.currentGameObject = game;
+
+            openPlayerModal(game.title, `Core: ${game.core || appState.config.core} • Modo RAM Temporária`);
+
+            if (!game.romUrl || !game.romUrl.trim()) {
+                showDownloadError(
+                    'Este título ainda não tem um link de ROM (.smc/.sfc/.zip). Abra o menu de engrenagem para editar o "Catálogo JSON" ou selecione uma ROM do seu aparelho agora.'
+                );
+                return;
+            }
+
+            try {
+                setDownloadProgress(5, 'Conectando ao servidor...', 'Baixando para memória RAM temporária (0 KB salvos no disco)');
+
+                appState.abortController = new AbortController();
+                const response = await fetch(game.romUrl, {
+                    method: 'GET',
+                    mode: 'cors',
+                    cache: 'no-store',
+                    signal: appState.abortController.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error(`O servidor respondeu com status HTTP ${response.status}.`);
+                }
+
+                const contentLength = response.headers.get('content-length');
+                const total = contentLength ? parseInt(contentLength, 10) : 0;
+                const reader = response.body ? response.body.getReader() : null;
+
+                let blob;
+                if (reader) {
+                    const chunks = [];
+                    let received = 0;
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        chunks.push(value);
+                        received += value.length;
+
+                        if (total > 0) {
+                            const percent = Math.min(99, Math.round((received / total) * 100));
+                            setDownloadProgress(percent, 'Baixando ROM para RAM...', `${formatBytes(received)} de ${formatBytes(total)}`);
+                        } else {
+                            setDownloadProgress(65, 'Baixando ROM para RAM...', `${formatBytes(received)} recebidos em memória...`);
+                        }
+                    }
+                    blob = new Blob(chunks, { type: 'application/octet-stream' });
+                } else {
+                    blob = await response.blob();
+                }
+
+                const prepared = await prepareRomInRam(blob, game.romUrl);
+                appState.currentRomBlobUrl = prepared.blobUrl;
+                appState.currentRomBytes = prepared.size;
+                updateStatusPanel();
+
+                document.getElementById('playerMetaInfo').textContent =
+                    `Formato: ${prepared.detectedFormat} • ${formatBytes(prepared.size)} na RAM • Core: ${game.core || appState.config.core}`;
+
+                setDownloadProgress(100, `ROM (${prepared.detectedFormat}) pronta na RAM!`, `${formatBytes(prepared.size)} carregados. Iniciando EmulatorJS...`);
+
+                setTimeout(() => {
+                    mountEmulatorJsIframe(prepared.blobUrl, game.title, game.core || appState.config.core);
+                }, 350);
+
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                console.error('Erro no download temporário:', err);
+                showDownloadError(
+                    `Não foi possível baixar a ROM via Fetch (${err.message}). Isso ocorre quando o servidor bloqueia CORS. Tente o "Modo Direto" ou selecione a ROM localmente.`
+                );
+            }
+        }
+
+        async function launchLocalRomFile(file) {
+            if (!file) return;
+            closeGearMenu();
+            clearTemporaryRam();
+
+            const cleanName = file.name.replace(SUPPORTED_EXT_REGEX, '');
+            appState.currentGameObject = { title: cleanName, core: appState.config.core };
+
+            openPlayerModal(cleanName, `Lendo arquivo na RAM... • Core: ${appState.config.core}`);
+            setDownloadProgress(45, 'Lendo ROM para Memória RAM...', `Analisando formato de "${file.name}"...`);
+
+            try {
+                const prepared = await prepareRomInRam(file, file.name);
+                appState.currentRomBlobUrl = prepared.blobUrl;
+                appState.currentRomBytes = prepared.size;
+                updateStatusPanel();
+
+                document.getElementById('playerMetaInfo').textContent =
+                    `Formato: ${prepared.detectedFormat} • ${formatBytes(prepared.size)} na RAM • Core: ${appState.config.core}`;
+
+                setDownloadProgress(100, `ROM (${prepared.detectedFormat}) pronta na RAM!`, 'Inicializando EmulatorJS...');
+
+                setTimeout(() => {
+                    mountEmulatorJsIframe(prepared.blobUrl, cleanName, appState.config.core);
+                    showToast(`"${cleanName}" (${prepared.detectedFormat}) carregado na RAM!`, 'success');
+                }, 250);
+            } catch (err) {
+                console.error('Erro ao ler ROM local:', err);
+                showDownloadError(`Não foi possível preparar o arquivo "${file.name}": ${err.message}`);
+            }
+        }
+
+        /* =====================================================================
+         * 8. INICIALIZAÇÃO ISOLADA DO EMULATORJS (100% FULLSCREEN)
+         * ===================================================================== */
+
+        function mountEmulatorJsIframe(romUrl, gameTitle, selectedCore) {
+            const mount = document.getElementById('emulatorMount');
+            const overlay = document.getElementById('downloadOverlay');
+            mount.innerHTML = '';
+
+            let pathData = (appState.config.pathtodata || 'https://cdn.emulatorjs.org/stable/data/').trim();
+            if (!pathData.endsWith('/')) pathData += '/';
+
+            const coreToUse = selectedCore || appState.config.core || 'snes';
+            const biosUrl = appState.config.biosBlobUrl || '';
+
+            const iframeHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; overflow: hidden;
+        }
+        #game { width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="game"></div>
+    <script type="text/javascript">
+        EJS_player = '#game';
+        EJS_core = ${JSON.stringify(coreToUse)};
+        EJS_mouse = ${Boolean(appState.config.mouse)};
+        EJS_multitap = ${Boolean(appState.config.multitap)};
+        EJS_biosUrl = ${JSON.stringify(biosUrl)};
+        EJS_gameUrl = ${JSON.stringify(romUrl)};
+        EJS_gameName = ${JSON.stringify(gameTitle)};
+        EJS_pathtodata = ${JSON.stringify(pathData)};
+        EJS_language = 'pt-BR';
+        EJS_color = '#E50914';
+        EJS_startOnLoaded = true;
+    <\/script>
+    <script src="${pathData}loader.js"><\/script>
+</body>
+</html>`;
+
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#000;';
+            iframe.setAttribute('allow', 'autoplay; fullscreen; gamepad');
+            iframe.setAttribute('allowfullscreen', 'true');
+            iframe.srcdoc = iframeHtml;
+
+            iframe.addEventListener('load', () => {
+                overlay.classList.add('hidden');
+            });
+
+            mount.appendChild(iframe);
+        }
+
+        /* =====================================================================
+         * 9. MENU DE ENGRENAGEM, BUSCA, NAVBAR SCROLL
+         * ===================================================================== */
+
+        const gearDropdown = document.getElementById('gearDropdown');
+        const btnGearMenu = document.getElementById('btnGearMenu');
+
+        function toggleGearMenu() {
+            const isHidden = gearDropdown.classList.contains('hidden');
+            gearDropdown.classList.toggle('hidden', !isHidden);
+            btnGearMenu.setAttribute('aria-expanded', String(isHidden));
+        }
+
+        function closeGearMenu() {
+            gearDropdown.classList.add('hidden');
+            btnGearMenu.setAttribute('aria-expanded', 'false');
+        }
+
+        btnGearMenu.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleGearMenu();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!gearDropdown.contains(e.target) && !btnGearMenu.contains(e.target)) {
+                closeGearMenu();
+            }
+        });
+
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('mainNavbar');
+            if (window.scrollY > 30) nav.classList.add('scrolled');
+            else nav.classList.remove('scrolled');
+        }, { passive: true });
+
+        const searchInput = document.getElementById('searchInput');
+        const btnToggleSearch = document.getElementById('btnToggleSearch');
+        const btnClearSearch = document.getElementById('btnClearSearch');
+        let searchOpen = false;
+
+        function setSearchState(open) {
+            searchOpen = open;
+            if (open) {
+                searchInput.classList.remove('w-0', 'opacity-0', 'pointer-events-none');
+                searchInput.classList.add('w-40', 'sm:w-60', 'opacity-100', 'pl-3.5', 'pr-8', 'ml-1');
+                searchInput.focus();
+            } else {
+                searchInput.classList.add('w-0', 'opacity-0', 'pointer-events-none');
+                searchInput.classList.remove('w-40', 'sm:w-60', 'opacity-100', 'pl-3.5', 'pr-8', 'ml-1');
+            }
+        }
+
+        btnToggleSearch.addEventListener('click', () => {
+            if (searchOpen && !searchInput.value.trim()) setSearchState(false);
+            else setSearchState(true);
+        });
+
+        /* #10: Debounce na busca */
+        let searchDebounceTimer = null;
+        searchInput.addEventListener('input', (e) => {
+            appState.searchQuery = e.target.value;
+            btnClearSearch.classList.toggle('hidden', !appState.searchQuery);
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                renderCatalogView();
+            }, 150);
+        });
+
+        btnClearSearch.addEventListener('click', () => {
+            searchInput.value = '';
+            appState.searchQuery = '';
+            btnClearSearch.classList.add('hidden');
+            clearTimeout(searchDebounceTimer);
+            renderCatalogView();
+            searchInput.focus();
+        });
+
+        document.querySelectorAll('[data-nav-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const genre = btn.getAttribute('data-nav-filter');
+                appState.activeGenre = genre;
+                appState.searchQuery = '';
+                searchInput.value = '';
+                btnClearSearch.classList.add('hidden');
+                renderGenreFilters();
+                renderCatalogView();
+                window.scrollTo({ top: genre === 'Todos' ? 0 : 420, behavior: 'smooth' });
+            });
+        });
+
+        document.getElementById('btnResetFilters').addEventListener('click', () => {
+            appState.activeGenre = 'Todos';
+            appState.searchQuery = '';
+            searchInput.value = '';
+            btnClearSearch.classList.add('hidden');
+            renderGenreFilters();
+            renderCatalogView();
+        });
+
+        document.getElementById('btnHeroPlay').addEventListener('click', () => {
+            if (appState.featuredGame) launchGameFromCatalog(appState.featuredGame);
+        });
+        document.getElementById('btnHeroInfo').addEventListener('click', () => {
+            if (appState.featuredGame) openDetailModal(appState.featuredGame);
+        });
+
+        /* =====================================================================
+         * 10. CONTROLES DO PLAYER (FULLSCREEN + ORIENTAÇÃO + AUTO-HIDE)
+         * ===================================================================== */
+
+        const playerModal      = document.getElementById('playerModal');
+        const playerTopBar     = document.getElementById('playerTopBar');
+        const playerModalShell = document.getElementById('playerModalShell');
+        const rotateHint       = document.getElementById('rotateHint');
+        const btnDismissRotate = document.getElementById('btnDismissRotateHint');
+
+        let barTimer = null;
+        function revealTopBar() {
+            if (!playerTopBar) return;
+            playerTopBar.classList.remove('hidden-bar');
+            clearTimeout(barTimer);
+            barTimer = setTimeout(() => {
+                if (!playerTopBar.matches(':hover')) {
+                    playerTopBar.classList.add('hidden-bar');
+                }
+            }, 3000);
+        }
+
+        function checkOrientationHint() {
+            if (playerModal.classList.contains('hidden')) return;
+            const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+            const isMobile   = window.innerWidth < 820;
+            const dismissed  = sessionStorage.getItem('rotateHintDismissed') === '1';
+
+            if (isPortrait && isMobile && !dismissed) {
+                rotateHint.classList.remove('dismissed');
+            } else {
+                rotateHint.classList.add('dismissed');
+            }
+        }
+
+        /* #14: matchMedia em vez de resize (só dispara em mudança real de orientação) */
+        const orientMediaQuery = window.matchMedia('(orientation: portrait)');
+        const onOrientationChange = () => setTimeout(checkOrientationHint, 100);
+        if (orientMediaQuery.addEventListener) {
+            orientMediaQuery.addEventListener('change', onOrientationChange);
+        } else if (orientMediaQuery.addListener) {
+            // Safari legado
+            orientMediaQuery.addListener(onOrientationChange);
+        }
+
+        btnDismissRotate?.addEventListener('click', () => {
+            sessionStorage.setItem('rotateHintDismissed', '1');
+            rotateHint.classList.add('dismissed');
+        });
+
+        async function enterFullscreenLandscape() {
+            try {
+                if (!document.fullscreenElement) {
+                    await playerModalShell.requestFullscreen({ navigationUI: 'hide' });
+                    if (screen.orientation?.lock) {
+                        try { await screen.orientation.lock('landscape'); } catch (lockErr) {
+                            console.info('Orientation lock indisponível:', lockErr?.message);
+                        }
+                    }
+                } else {
+                    await document.exitFullscreen();
+                    if (screen.orientation?.unlock) {
+                        try { screen.orientation.unlock(); } catch {}
+                    }
+                }
+            } catch (err) {
+                showToast('Use o botão de tela cheia interno do emulador.', 'info');
+            }
+        }
+
+        document.getElementById('btnFullscreen').addEventListener('click', enterFullscreenLandscape);
+
+        // Reveal bar em desktop (mousemove) e mobile (touchstart)
+        playerModal.addEventListener('mousemove', revealTopBar);
+        playerModal.addEventListener('touchstart', revealTopBar, { passive: true });
+
+        function openPlayerModal(title, meta) {
+            document.getElementById('playerGameTitle').textContent = title;
+            document.getElementById('playerMetaInfo').textContent = meta;
+            document.getElementById('downloadErrorBox').classList.add('hidden');
+            document.getElementById('downloadOverlay').classList.remove('hidden');
+            playerModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+
+            checkOrientationHint();
+            revealTopBar();
+        }
+
+        function closePlayerModal() {
+            const hadRamData = Boolean(appState.currentRomBlobUrl);
+            clearTemporaryRam();
+            appState.currentGameObject = null;
+            playerModal.classList.add('hidden');
+            document.body.style.overflow = '';
+
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+            if (screen.orientation?.unlock) {
+                try { screen.orientation.unlock(); } catch {}
+            }
+            rotateHint.classList.add('dismissed');
+
+            if (hadRamData) {
+                showToast('Emulador encerrado e memória RAM temporária limpa!', 'success');
+            }
+        }
+
+        function setDownloadProgress(percent, title, detail) {
+            document.getElementById('downloadStatusTitle').textContent = title;
+            document.getElementById('downloadStatusDetail').textContent = detail;
+            document.getElementById('downloadProgressBar').style.width = `${percent}%`;
+            document.getElementById('downloadPercent').textContent = `${percent}%`;
+        }
+
+        function showDownloadError(msg) {
+            document.getElementById('downloadStatusTitle').textContent = 'Atenção no Carregamento';
+            document.getElementById('downloadStatusDetail').textContent = 'Escolha uma opção abaixo para continuar jogando.';
+            document.getElementById('downloadProgressBar').style.width = '100%';
+            document.getElementById('downloadPercent').textContent = 'Pausado';
+            document.getElementById('downloadErrorMsg').textContent = msg;
+            document.getElementById('downloadErrorBox').classList.remove('hidden');
+        }
+
+        document.getElementById('btnClosePlayer').addEventListener('click', closePlayerModal);
+
+        document.getElementById('btnFallbackLocalRom').addEventListener('click', () => {
+            document.getElementById('localRomInput').click();
+        });
+
+        document.getElementById('btnRetryDirectUrl').addEventListener('click', () => {
+            const game = appState.currentGameObject;
+            if (!game || !game.romUrl) {
+                showToast('Nenhuma URL configurada para este jogo.', 'warning');
+                return;
+            }
+            document.getElementById('downloadErrorBox').classList.add('hidden');
+            setDownloadProgress(100, 'Iniciando modo direto...', 'Passando URL diretamente ao EmulatorJS');
+            mountEmulatorJsIframe(game.romUrl, game.title, game.core || appState.config.core);
+        });
+
+        document.getElementById('localRomInput').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) launchLocalRomFile(file);
+            e.target.value = '';
+        });
+
+        // Drag & Drop
+        let dragCounter = 0;
+        const dropOverlay = document.getElementById('dropZoneOverlay');
+
+        window.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            dragCounter++;
+            dropOverlay.classList.remove('hidden');
+        });
+        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                dropOverlay.classList.add('hidden');
+            }
+        });
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragCounter = 0;
+            dropOverlay.classList.add('hidden');
+            const file = e.dataTransfer?.files?.[0];
+            if (file) launchLocalRomFile(file);
+        });
+
+        /* =====================================================================
+         * 11. MODAL JSON
+         * ===================================================================== */
+
+        function openJsonModal() {
+            closeGearMenu();
+            document.getElementById('jsonEditorTextarea').value = JSON.stringify(appState.games, null, 2);
+            document.getElementById('jsonErrorText').classList.add('hidden');
+            document.getElementById('jsonModal').classList.remove('hidden');
+        }
+
+        function closeJsonModal() {
+            document.getElementById('jsonModal').classList.add('hidden');
+        }
+
+        document.getElementById('btnOpenJsonModal').addEventListener('click', openJsonModal);
+        document.getElementById('btnCloseJsonModal').addEventListener('click', closeJsonModal);
+        document.getElementById('btnCancelJson').addEventListener('click', closeJsonModal);
+
+        document.getElementById('btnResetJson').addEventListener('click', () => {
+            document.getElementById('jsonEditorTextarea').value = JSON.stringify(DEFAULT_GAMES_JSON, null, 2);
+            document.getElementById('jsonErrorText').classList.add('hidden');
+            showToast('JSON padrão restaurado no editor. Clique em "Aplicar Catálogo".', 'info');
+        });
+
+        document.getElementById('btnSaveJson').addEventListener('click', () => {
+            const raw = document.getElementById('jsonEditorTextarea').value;
+            const errBox = document.getElementById('jsonErrorText');
+            try {
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) {
+                    throw new Error('O JSON precisa ser uma lista (array) de jogos [ { ... } ].');
+                }
+                appState.games = parsed.map((item, idx) => ({
+                    id: item.id || `game-${idx + 1}`,
+                    title: item.title || `Jogo SNES #${idx + 1}`,
+                    genre: item.genre || 'Clássico',
+                    year: item.year || '199X',
+                    players: item.players || '1-2 Jogadores',
+                    core: item.core || '',
+                    description: item.description || '',
+                    cover: item.cover || '',
+                    accent: item.accent || '#E50914',
+                    romUrl: item.romUrl || ''
+                }));
+
+                appState.activeGenre = 'Todos';
+                saveCatalogToStorage(); // #6: persiste catálogo
+                renderHero(appState.games[0]);
+                renderGenreFilters();
+                renderCatalogView();
+                updateStatusPanel();
+                closeJsonModal();
+                showToast(`Catálogo atualizado com ${appState.games.length} jogos e salvo no navegador!`, 'success');
+            } catch (err) {
+                errBox.textContent = `JSON inválido: ${err.message}`;
+                errBox.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('jsonFileInput').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                document.getElementById('jsonEditorTextarea').value = ev.target.result;
+                document.getElementById('jsonErrorText').classList.add('hidden');
+                showToast('Arquivo JSON carregado! Clique em "Aplicar Catálogo".', 'info');
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        document.getElementById('btnFetchJsonUrl').addEventListener('click', async () => {
+            const url = document.getElementById('jsonUrlInput').value.trim();
+            if (!url) {
+                showToast('Informe a URL de um arquivo JSON válido.', 'warning');
+                return;
+            }
+            try {
+                showToast('Buscando catálogo JSON...', 'info');
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                document.getElementById('jsonEditorTextarea').value = JSON.stringify(data, null, 2);
+                document.getElementById('jsonErrorText').classList.add('hidden');
+                showToast('JSON externo carregado! Clique em "Aplicar Catálogo".', 'success');
+            } catch (err) {
+                showToast(`Erro ao buscar JSON: ${err.message}`, 'error');
+            }
+        });
+
+        /* =====================================================================
+         * 12. MODAL DE CONFIGURAÇÕES
+         * ===================================================================== */
+
+        function openSettingsModal() {
+            closeGearMenu();
+            document.getElementById('settingCore').value = appState.config.core;
+            document.getElementById('settingPathToData').value = appState.config.pathtodata;
+            document.getElementById('settingMouse').checked = appState.config.mouse;
+            document.getElementById('settingMultitap').checked = appState.config.multitap;
+            document.getElementById('biosStatusBadge').textContent = appState.config.biosFileName || 'Nenhuma';
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        document.getElementById('btnOpenSettingsModal').addEventListener('click', openSettingsModal);
+        document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
+
+        document.getElementById('biosFileInput').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (appState.config.biosBlobUrl) URL.revokeObjectURL(appState.config.biosBlobUrl);
+            appState.config.biosBlobUrl = URL.createObjectURL(file);
+            appState.config.biosFileName = file.name;
+            document.getElementById('biosStatusBadge').textContent = file.name;
+            updateStatusPanel();
+            showToast(`BIOS "${file.name}" carregada em RAM temporária.`, 'success');
+            e.target.value = '';
+        });
+
+        document.getElementById('btnClearBios').addEventListener('click', () => {
+            if (appState.config.biosBlobUrl) URL.revokeObjectURL(appState.config.biosBlobUrl);
+            appState.config.biosBlobUrl = '';
+            appState.config.biosFileName = '';
+            document.getElementById('biosStatusBadge').textContent = 'Nenhuma';
+            updateStatusPanel();
+            showToast('BIOS removida da memória.', 'info');
+        });
+
+        document.getElementById('btnSaveSettings').addEventListener('click', () => {
+            appState.config.core = document.getElementById('settingCore').value;
+            appState.config.pathtodata = document.getElementById('settingPathToData').value.trim() || 'https://cdn.emulatorjs.org/stable/data/';
+            appState.config.mouse = document.getElementById('settingMouse').checked;
+            appState.config.multitap = document.getElementById('settingMultitap').checked;
+
+            saveConfigToStorage(); // #6: persiste config
+
+            updateStatusPanel();
+            renderHero(appState.featuredGame);
+            renderCatalogView();
+            closeSettingsModal();
+            showToast('Configurações salvas e persistidas no navegador!', 'success');
+        });
+
+        /* #12: ESC fecha modais */
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            // Player modal tem botão próprio de saída (não fecha com ESC durante gameplay)
+            if (!playerModal.classList.contains('hidden')) return;
+
+            const activeModal = ['detailModal', 'jsonModal', 'settingsModal']
+                .find(id => !document.getElementById(id).classList.contains('hidden'));
+
+            if (activeModal) {
+                if (activeModal === 'detailModal') closeDetailModal();
+                else if (activeModal === 'jsonModal') closeJsonModal();
+                else if (activeModal === 'settingsModal') closeSettingsModal();
+                return;
+            }
+            closeGearMenu();
+        });
+
+        window.addEventListener('beforeunload', () => {
+            clearTemporaryRam();
+            if (appState.config.biosBlobUrl) URL.revokeObjectURL(appState.config.biosBlobUrl);
+        });
+
+        window.addEventListener('pagehide', () => {
+            clearTemporaryRam();
+        });
+
+        /* =====================================================================
+         * 13. INICIALIZAÇÃO COM SKELETON
+         * ===================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            // #16: observador de imagens precisa estar ativo ANTES de qualquer render
+            initImageFallbackObserver();
+
+            // #6: restaura estado do localStorage
+            loadConfigFromStorage();
+            loadCatalogFromStorage();
+
+            // 1) Mostra skeleton imediatamente (UI responsiva)
+            showInitialSkeletons();
+            updateStatusPanel();
+
+            // 2) Simula carregamento inicial e renderiza conteúdo real
+            setTimeout(() => {
+                // Se o localStorage estava vazio, usa o catálogo padrão
+                if (!appState.games || appState.games.length === 0) {
+                    appState.games = [...DEFAULT_GAMES_JSON];
+                }
+                renderHero(appState.games[0]);
+                renderGenreFilters();
+                renderCatalogView();
+                updateStatusPanel();
+            }, 550);
+        });
+    </script>
+</body>
+</html>
